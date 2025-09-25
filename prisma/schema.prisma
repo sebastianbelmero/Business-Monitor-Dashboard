@@ -1,0 +1,174 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String           @id @default(cuid())
+  email     String           @unique
+  name      String?
+  password  String?
+  role      Role             @default(USER)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  notifications Notification[]
+  
+  @@map("users")
+}
+
+model Area {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  coordinates String?  // JSON string for area boundaries
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  businesses Business[]
+  
+  @@map("areas")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  icon        String?
+  color       String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  businesses Business[]
+  
+  @@map("categories")
+}
+
+model Business {
+  id              String           @id @default(cuid())
+  placeId         String           @unique // Google Places ID
+  name            String
+  description     String?
+  address         String?
+  phone           String?
+  website         String?
+  latitude        Float?
+  longitude       Float?
+  rating          Float?
+  totalReviews    Int              @default(0)
+  priceLevel      Int?             // 1-4 price levels
+  status          BusinessStatus   @default(ACTIVE)
+  firstSeen       DateTime         @default(now())
+  lastUpdated     DateTime         @updatedAt
+  
+  // Foreign keys
+  areaId          String
+  categoryId      String
+  
+  // Relations
+  area            Area             @relation(fields: [areaId], references: [id])
+  category        Category         @relation(fields: [categoryId], references: [id])
+  reviews         Review[]
+  snapshots       BusinessSnapshot[]
+  
+  @@map("businesses")
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  authorName  String?
+  rating      Int
+  text        String?
+  time        DateTime
+  reviewId    String?  // Google review ID
+  
+  // Foreign key
+  businessId  String
+  
+  // Relations
+  business    Business @relation(fields: [businessId], references: [id])
+  
+  @@map("reviews")
+}
+
+model BusinessSnapshot {
+  id              String   @id @default(cuid())
+  rating          Float?
+  totalReviews    Int      @default(0)
+  photoCount      Int      @default(0)
+  recentReviews   Int      @default(0) // Reviews in last 30 days
+  isRecentlyOpened Boolean  @default(false)
+  hasNewPhotos    Boolean  @default(false)
+  snapshotDate    DateTime @default(now())
+  
+  // Indicators
+  reviewSpike     Boolean  @default(false)
+  lowReviewCount  Boolean  @default(false)
+  newInArea       Boolean  @default(false)
+  
+  // Foreign key
+  businessId      String
+  
+  // Relations
+  business        Business @relation(fields: [businessId], references: [id])
+  
+  @@map("business_snapshots")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  title       String
+  message     String
+  type        NotificationType
+  isRead      Boolean          @default(false)
+  metadata    String?          // JSON string for additional data
+  createdAt   DateTime         @default(now())
+  
+  // Foreign key
+  userId      String
+  
+  // Relations
+  user        User             @relation(fields: [userId], references: [id])
+  
+  @@map("notifications")
+}
+
+enum BusinessStatus {
+  ACTIVE
+  CLOSED
+  PERMANENTLY_CLOSED
+}
+
+enum NotificationType {
+  NEW_BUSINESS
+  REVIEW_SPIKE
+  STATUS_CHANGE
+  SYSTEM
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
